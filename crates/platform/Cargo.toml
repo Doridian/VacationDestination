@@ -38,7 +38,7 @@ wgpu = { version = "30", features = ["webgl"] }
 
 [dev-dependencies]
 # The shader's validation, with wgpu's own WGSL front end.
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 
 [lints]
 workspace = true
