@@ -89,6 +89,10 @@ http://localhost:8000/?host=island&signal=wss://example.org/vacationdestination
 http://localhost:8000/?join=island&signal=wss://example.org/vacationdestination&stun=stun:example.org:3478
 ```
 
+Without `signal=` the page uses FoxDen's server,
+`wss://netplay.doridian.net/vacationdestination`, and without `stun=` or
+`turn=` its STUN server, `stun:netplay.doridian.net:3478` (`stun=none`:
+none): `?host=island` and `?join=island` are enough.
 `stun=` and `turn=` may repeat; `turn-user=` and `turn-password=` go
 with `turn=`. A page served over HTTPS can only use a `wss://`
 signaling server. A browser and a native game play together, either

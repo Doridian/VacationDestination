@@ -25,6 +25,15 @@ when the host's world comes, the game is set up from it and plays a
 seat. If the host turns it away, a message box says why and OK quits.
 
 ```sh
+vacationdestination --host=island  # the host
+vacationdestination --join=island  # each other player
+```
+
+They meet on FoxDen's signaling server,
+`wss://netplay.doridian.net/vacationdestination`, by default; a server of
+one's own (below) is `--signal=`:
+
+```sh
 vacationdestination-server                                   # on a machine both can reach
 vacationdestination --host=island --signal=ws://server:3536  # the host
 vacationdestination --join=island --signal=ws://server:3536  # each other player
@@ -34,10 +43,10 @@ vacationdestination --join=island --signal=ws://server:3536  # each other player
 |---|---|
 | `--host=ROOM` | host the game started from the start menu, in `ROOM` (letters, digits, `-`, `_`) |
 | `--join=ROOM` | join the game hosted in `ROOM` |
-| `--signal=URL` | the signaling server, `ws://` or `wss://`; default `ws://localhost:3536` |
+| `--signal=URL` | the signaling server, `ws://` or `wss://`; default `wss://netplay.doridian.net/vacationdestination` |
 | `--seat=N` | joining: the seat (player) to play, 1 to 8. A computer's seat makes the player its human; a seat another client plays is shared (co-op). Default: the first computer's |
 | `--rejoin=ID` | joining: come back as client `ID` after a dropped connection; the game prints the number when it joins |
-| `--stun=URL` | a STUN server, `stun:host:port`; repeatable |
+| `--stun=URL` | a STUN server, `stun:host:port`; repeatable; `none` for none. Default, without `--turn=`: `stun:netplay.doridian.net:3478` |
 | `--turn=URL` | a TURN server, `turn:host:port` or `turns:host:port`; repeatable |
 | `--turn-user=`, `--turn-password=` | the TURN server's credentials, needed with `--turn=` |
 
@@ -99,8 +108,9 @@ LAN no server is needed. Across the Internet the peers need a STUN
 server to learn their public addresses (`--stun=`), and players behind
 routers that don't let a direct connection through (symmetric NAT,
 strict firewalls) need a TURN server, which relays their traffic
-(`--turn=`). There's no default: the game contacts no server the
-player didn't name.
+(`--turn=`). The STUN server is FoxDen's by default,
+`stun:netplay.doridian.net:3478` (unless `--stun=` or `--turn=` names
+others; `--stun=none` for none). There's no default TURN server.
 
 coturn does both. A minimal `/etc/turnserver.conf`:
 
@@ -263,10 +273,9 @@ dependency.
   `?join=ROOM&seat=3`, `?join=ROOM&rejoin=2`. `stun=` and `turn=` may
   repeat.
 - matchbox always gives the browser's `RTCPeerConnection` one ICE server,
-  which the browser refuses without a URL. Without `stun=` or `turn=`
-  the page gives it `stun:127.0.0.1:9` (this machine's discard port),
-  so it still contacts no server the player didn't name
-  (`net::matchbox::IceServers::config`).
+  which the browser refuses without a URL. With `stun=none` and no
+  `turn=` the page gives it `stun:127.0.0.1:9` (this machine's discard
+  port), so it contacts no STUN server (`net::matchbox::IceServers::config`).
 - `wss://` for the signaling server when the page is served over HTTPS
   (browsers refuse `ws://` from a secure page).
 - What the game says about the network (`network: ...`) goes to the
