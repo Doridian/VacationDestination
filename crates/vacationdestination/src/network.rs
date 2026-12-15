@@ -18,8 +18,13 @@ use game::world::World;
 use net::matchbox::{IceServers, MatchboxTransport, valid_room};
 use net::{Config, End, Event, Session};
 
-/// The default signaling server: one on this machine.
-pub(crate) const DEFAULT_SIGNAL: &str = "ws://localhost:3536";
+/// The default signaling server: `FoxDen`'s, for every player
+/// (`docs/networking.md`).
+pub(crate) const DEFAULT_SIGNAL: &str = "wss://netplay.doridian.net/vacationdestination";
+
+/// The STUN server when neither `--stun=` nor `--turn=` is given (the
+/// signaling server's host answers STUN too); `--stun=none` for none.
+pub(crate) const DEFAULT_STUN: &str = "stun:netplay.doridian.net:3478";
 
 /// The command line's network options, as given.
 #[derive(Debug, Default)]
@@ -107,7 +112,13 @@ impl Options {
         if role == Role::Host && (self.seat.is_some() || self.rejoin.is_some()) {
             return Err("--seat= and --rejoin= are for --join=; the host plays seat 1".to_owned());
         }
-        self.ice.check()?;
+        let mut ice = self.ice;
+        if ice.stun.iter().any(|s| s == "none") {
+            ice.stun.retain(|s| s != "none");
+        } else if ice.stun.is_empty() && ice.turn.is_empty() {
+            ice.stun.push(DEFAULT_STUN.to_owned());
+        }
+        ice.check()?;
         let signal = self.signal.unwrap_or_else(|| DEFAULT_SIGNAL.to_owned());
         if !signal.starts_with("ws://") && !signal.starts_with("wss://") {
             return Err(format!("--signal={signal}: a ws:// or wss:// URL"));
@@ -116,7 +127,7 @@ impl Options {
             role,
             room,
             signal,
-            ice: self.ice,
+            ice,
             config: Config {
                 seat: self.seat,
                 rejoin: self.rejoin,
@@ -264,6 +275,9 @@ mod tests {
             (a.role, a.room.as_str(), a.signal.as_str()),
             (Role::Host, "isle", DEFAULT_SIGNAL)
         );
+        assert_eq!(a.ice.stun, [DEFAULT_STUN]);
+        let none = parse(&["--host=isle", "--stun=none"]).unwrap().unwrap();
+        assert_eq!(none.ice.stun, [""; 0], "--stun=none: no STUN server");
         let a = parse(&[
             "--join=isle",
             "--signal=wss://example.org/hi",
@@ -278,6 +292,7 @@ mod tests {
         .unwrap();
         assert_eq!((a.config.seat, a.config.rejoin), (Some(3), Some(4)));
         assert_eq!(a.ice.turn, ["turn:example.org:3478"]);
+        assert_eq!(a.ice.stun, ["stun:example.org:3478"], "no default with --stun=");
         assert!(parse(&["--host=a", "--join=b"]).is_err());
         assert!(parse(&["--seat=2"]).is_err());
         assert!(parse(&["--host=a", "--seat=2"]).is_err());

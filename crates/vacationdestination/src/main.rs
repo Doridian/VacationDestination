@@ -3478,14 +3478,16 @@ orig, else the one picked before, else it asks), or is the game's CD image
 A network game (docs/networking.md):
   --host=ROOM            host the game started from the start menu in ROOM
   --join=ROOM            join the game hosted in ROOM
-  --signal=URL           the signaling server (default ws://localhost:3536)
+  --signal=URL           the signaling server (default
+                         wss://netplay.doridian.net/vacationdestination)
   --seat=N               (joining) the seat to play, 1 to 8; another
                          client's seat to share it; default the first
                          computer's
   --rejoin=ID            (joining) come back as client ID after a dropped
                          connection
   --stun=URL             a STUN server (stun:host:port); more than once for
-                         more
+                         more; none for none (default, without --turn=:
+                         stun:netplay.doridian.net:3478)
   --turn=URL             a TURN server (turn:host:port or turns:...), for
                          those who can't connect directly
   --turn-user=NAME, --turn-password=SECRET

@@ -152,13 +152,15 @@ or all off for the original; the list saves them in the port's
 ### Multiplayer
 
 Humans take the seats the original gives to computer opponents; two or
-more can play the same seat. A signaling server (`vacationdestination-server`,
-`cargo run --release -p server`) introduces the players, who then talk
-directly over WebRTC:
+more can play the same seat. A signaling server introduces the players,
+who then talk directly over WebRTC: FoxDen's,
+`wss://netplay.doridian.net/vacationdestination`, by default, or one's own
+(`vacationdestination-server`, `cargo run --release -p server`, with
+`--signal=ws://server:3536`):
 
 ```sh
-vacationdestination --host=island --signal=ws://server:3536 orig  # the host picks the game on the start menu
-vacationdestination --join=island --signal=ws://server:3536 orig  # each other player
+vacationdestination --host=island orig  # the host picks the game on the start menu
+vacationdestination --join=island orig  # each other player
 ```
 
 The browser build joins the same games. German and English players can
