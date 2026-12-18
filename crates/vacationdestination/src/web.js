@@ -24,9 +24,11 @@ let opened = null;
 
 function db() {
   if (!opened) {
+    // Set by the upgrade, read once the database is open: outside the
+    // executor, so the `then` below sees it.
+    let created = false;
     opened = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB, 1);
-      let created = false;
       req.onupgradeneeded = () => {
         created = true;
         req.result.createObjectStore("cd");
