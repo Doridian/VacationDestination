@@ -8,14 +8,17 @@ files and the clock differ ([port-architecture.md](port-architecture.md#stack)).
 
 ## Building
 
-Needs the `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI in
-the version the crates pin (`wasm-bindgen = "=0.2.129"` in
+Needs the `wasm32-unknown-unknown` target, the `wasm-bindgen` CLI in
+the version the crates pin (`wasm-bindgen = "=0.2.130"` in
 `crates/vacationdestination/Cargo.toml` and `crates/platform/Cargo.toml`; the CLI
-refuses a module from another version):
+refuses a module from another version), and the TypeScript compiler,
+which `npm ci` installs in `node_modules/` (node only; the native build
+doesn't need it):
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.129
+cargo install wasm-bindgen-cli --version 0.2.130
+npm ci                        # the TypeScript compiler (once)
 tools/build-web.sh            # release build into web/
 tools/build-web.sh --debug    # quicker to build, slow to play
 ```
@@ -23,9 +26,25 @@ tools/build-web.sh --debug    # quicker to build, slow to play
 The script runs `cargo build -p vacationdestination --target wasm32-unknown-unknown`
 and `wasm-bindgen --target web`, and copies the page
 (`crates/vacationdestination/web/index.html`) next to the output: `web/` holds
-`index.html`, `vacationdestination.js`, `vacationdestination_bg.wasm` and `snippets/` (the
-storage code, `crates/vacationdestination/src/web.js`). `web/` is ignored by git.
-There's no Trunk setup; the script is all it takes.
+`index.html`, `start.js` (the page's start), `vacationdestination.js`,
+`vacationdestination_bg.wasm` and `snippets/` (the storage code). `web/` is ignored
+by git. There's no Trunk setup; the script is all it takes.
+
+The page's own code is TypeScript, in strict mode:
+
+- `crates/vacationdestination/src/web.ts`, the storage and the start form,
+  which `src/web.rs` imports as `/src/web.js`: the crate's `build.rs`
+  compiles it with tsc (`src/tsconfig.json`) into `src/web.js` beside it,
+  ignored by git, whenever the target is wasm32, so `cargo build` and
+  `cargo check --target wasm32-unknown-unknown` need `npm ci` first (or
+  `TSC` naming a compiler). If `src/web.js` goes missing, touch
+  `src/web.ts` to have it written again.
+- `crates/vacationdestination/web/start.ts`, the page's start (loads the
+  module): the script compiles it (`web/tsconfig.json`) into the output's
+  `start.js`; `web/vacationdestination.d.ts` types the wasm-bindgen glue
+  it imports.
+
+`npm run typecheck` checks both without building.
 
 Upgrading wasm-bindgen means changing the pin in both crates and
 installing the matching CLI.
@@ -39,7 +58,7 @@ in the build). `crates/vacationdestination/web/front.html` is the site's front p
 where to get the CD image and a SoundFont, and links to the game,
 `vacationdestination.html` (the build's `index.html`), with `?lang=en` or `?lang=de`.
 The workflow installs the wasm-bindgen CLI in the version the crates
-pin.
+pin, and the TypeScript compiler (`npm ci`).
 
 ## Serving and playing
 
@@ -151,7 +170,7 @@ in and out as files:
   it loads as the file menu's "Laden" does. A drop during the intro, a
   film or another message box waits until they're over; a file that
   isn't a saved game gets an error. The page reads the file
-  (`web.js`'s `watchDrops`) and the game takes it the next frame
+  (`web.ts`'s `watchDrops`) and the game takes it the next frame
   (`VacationDestination::take_dropped`). The native build does the same with files
   dropped onto its window (winit's `DroppedFile`).
 - **Download** in the file menu, a button of the port's own in the gap

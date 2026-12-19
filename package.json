@@ -1,0 +1,11 @@
+{
+  "name": "vacationdestination-web",
+  "private": true,
+  "description": "Build tools for the TypeScript of the browser build (crates/vacationdestination/src/web.ts, crates/vacationdestination/web/start.ts, docs/web.md)",
+  "scripts": {
+    "typecheck": "tsc -p crates/vacationdestination/src --noEmit && tsc -p crates/vacationdestination/web --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

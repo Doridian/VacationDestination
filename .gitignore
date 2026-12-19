@@ -46,3 +46,8 @@ __pycache__/
 
 # The browser build (tools/build-web.sh)
 /web/
+# src/web.ts compiled by build.rs (docs/web.md)
+/crates/vacationdestination/src/web.js
+
+# Node modules (the TypeScript compiler, npm ci)
+/node_modules/

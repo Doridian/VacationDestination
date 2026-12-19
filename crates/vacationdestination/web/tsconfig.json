@@ -1,0 +1,18 @@
+{
+  // web/start.ts, the page's start (docs/web.md): tools/build-web.sh
+  // compiles it into start.js in the build's output folder (--outDir;
+  // web/ in the repository root by default).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "noEmitOnError": true,
+    "rootDir": ".",
+    "outDir": "../../../web"
+  },
+  "files": ["vacationdestination.d.ts", "start.ts"]
+}

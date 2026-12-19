@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- The browser build's page (docs/web.md). tools/build-web.sh copies it
-     into web/ beside vacationdestination.js and vacationdestination_bg.wasm. -->
+     into web/ beside vacationdestination.js, vacationdestination_bg.wasm and
+     start.js (start.ts here). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -48,14 +49,7 @@
   </form>
 </div>
 <div id="status" style="display:none"></div>
-<script type="module">
-  import init from "./vacationdestination.js";
-  init().catch((e) => {
-    const s = document.getElementById("status");
-    s.textContent = String(e);
-    s.className = "error";
-    s.style.display = "";
-  });
-</script>
+<!-- start.ts, compiled by tools/build-web.sh: loads the module -->
+<script type="module" src="start.js"></script>
 </body>
 </html>

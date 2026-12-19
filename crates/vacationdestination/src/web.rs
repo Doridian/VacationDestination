@@ -7,9 +7,10 @@
 //! page's query, and then [`crate::start`]s the game as natively.
 //!
 //! The page (`web/index.html`, written by `tools/build-web.sh`) has the
-//! form that picks the files and the canvas; `web.js` beside this keeps
-//! the files in the browser's `IndexedDB`, and takes saved games dropped
-//! onto the page and hands them out as downloads.
+//! form that picks the files and the canvas; `web.ts` beside this
+//! (compiled into `web.js` by `build.rs`) keeps the files in the browser's
+//! `IndexedDB`, and takes saved games dropped onto the page and hands them
+//! out as downloads.
 
 use std::ffi::OsString;
 use std::sync::Arc;

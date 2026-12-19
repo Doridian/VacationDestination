@@ -1,11 +1,13 @@
 #!/bin/sh
-# Builds the browser version (docs/web.md) into web/: the page, the
-# wasm-bindgen glue and the module. Needs the wasm32-unknown-unknown
-# target and the wasm-bindgen CLI of the version the crates pin
-# (crates/vacationdestination/Cargo.toml):
+# Builds the browser version (docs/web.md) into web/: the page, its
+# start (start.ts), the wasm-bindgen glue and the module. Needs the
+# wasm32-unknown-unknown target, the wasm-bindgen CLI of the version the
+# crates pin (crates/vacationdestination/Cargo.toml) and the TypeScript
+# compiler (npm ci, or $TSC):
 #
 #   rustup target add wasm32-unknown-unknown
-#   cargo install wasm-bindgen-cli --version 0.2.129
+#   cargo install wasm-bindgen-cli --version 0.2.130
+#   npm ci
 #
 #   tools/build-web.sh            # release build into web/
 #   tools/build-web.sh --debug    # debug build (slow game, quick build)
@@ -39,6 +41,14 @@ if [ "$want" != "$have" ]; then
     exit 1
 fi
 
+# The TypeScript compiler: build.rs compiles src/web.ts with it too.
+tsc=${TSC:-$root/node_modules/.bin/tsc}
+if ! command -v "$tsc" >/dev/null 2>&1; then
+    echo "no TypeScript compiler ($tsc): run npm ci in $root, or set TSC" >&2
+    exit 1
+fi
+export TSC="$tsc"
+
 flag=
 [ "$profile" = release ] && flag=--release
 cargo build --manifest-path "$root/Cargo.toml" -p vacationdestination --target wasm32-unknown-unknown $flag
@@ -47,5 +57,6 @@ mkdir -p "$out"
 rm -rf "$out/snippets"
 "$bindgen" --target web --no-typescript --out-dir "$out" --out-name vacationdestination \
     "$root/target/wasm32-unknown-unknown/$profile/vacationdestination.wasm"
+"$tsc" -p "$root/crates/vacationdestination/web" --outDir "$out"
 cp "$root/crates/vacationdestination/web/index.html" "$out/index.html"
 echo "built $out: serve it over HTTP (python3 -m http.server -d $out 8000)"
