@@ -5,9 +5,10 @@
 //! `docs/web.md`): for the wasm32 target this compiles it with tsc into
 //! `src/web.js` (ignored by git), which `src/web.rs` imports. The compiler
 //! is the one `npm ci` installs in the repository root, or `$TSC`. Native
-//! builds don't need it, nor node.
+//! builds don't need it, nor node. Cargo reruns this when `src/web.js` is
+//! gone, too (`backdate`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
@@ -28,6 +29,9 @@ fn web_js() {
     println!("cargo:rerun-if-changed=src/web.ts");
     println!("cargo:rerun-if-changed=src/tsconfig.json");
     println!("cargo:rerun-if-env-changed=TSC");
+    // Cargo reruns this when a listed file is missing, so a deleted web.js
+    // is written again.
+    println!("cargo:rerun-if-changed=src/web.js");
     let crate_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let root = crate_dir.join("../..");
     let tsc = if let Some(t) = std::env::var_os("TSC") {
@@ -56,5 +60,28 @@ fn web_js() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(crate_dir.join("src/web.js").exists(), "tsc wrote no src/web.js");
+    let js = crate_dir.join("src/web.js");
+    assert!(js.exists(), "tsc wrote no src/web.js");
+    backdate(&js, &[crate_dir.join("src/web.ts"), project]);
+}
+
+/// Sets `js`'s modification time to its newest input's. Cargo takes a
+/// listed file newer than the time it started this script for a change, and
+/// tsc has just written `js`: left as it is, every build would run this
+/// again. Its inputs are older than that (else Cargo reruns this anyway).
+fn backdate(js: &Path, inputs: &[PathBuf]) {
+    let newest = inputs
+        .iter()
+        .map(|p| {
+            std::fs::metadata(p)
+                .and_then(|m| m.modified())
+                .unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+        })
+        .max()
+        .expect("an input");
+    std::fs::File::options()
+        .write(true)
+        .open(js)
+        .and_then(|f| f.set_modified(newest))
+        .unwrap_or_else(|e| panic!("setting the time of {}: {e}", js.display()));
 }

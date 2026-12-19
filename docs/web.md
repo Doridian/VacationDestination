@@ -37,8 +37,8 @@ The page's own code is TypeScript, in strict mode:
   compiles it with tsc (`src/tsconfig.json`) into `src/web.js` beside it,
   ignored by git, whenever the target is wasm32, so `cargo build` and
   `cargo check --target wasm32-unknown-unknown` need `npm ci` first (or
-  `TSC` naming a compiler). If `src/web.js` goes missing, touch
-  `src/web.ts` to have it written again.
+  `TSC` naming a compiler). A deleted `src/web.js` is written again by
+  the next such build.
 - `crates/vacationdestination/web/start.ts`, the page's start (loads the
   module): the script compiles it (`web/tsconfig.json`) into the output's
   `start.js`; `web/vacationdestination.d.ts` types the wasm-bindgen glue
