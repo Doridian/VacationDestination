@@ -1,0 +1,17 @@
+{
+  // src/web.ts, the storage and the start form of the browser build
+  // (docs/web.md): build.rs compiles it into web.js beside it, which
+  // src/web.rs imports, for the wasm32 target.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "noEmitOnError": true,
+    "rootDir": "."
+  },
+  "files": ["web.ts"]
+}

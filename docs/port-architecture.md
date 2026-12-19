@@ -53,8 +53,8 @@ crates/game/       the decompiled game, one module per original unit; no platfor
                    World (simulation, commands) and View (one player's UI) kept apart
 crates/platform/   winit/wgpu/cpal glue; the files (platform::fs: std::fs with mount
                    points; platform::data: the CD image, files in memory) and storage
-crates/vacationdestination/    the binary, natively and in the browser (src/web.rs, src/web.js, the
-                   page in web/index.html)
+crates/vacationdestination/    the binary, natively and in the browser (src/web.rs, src/web.ts, the
+                   page in web/index.html and web/start.ts)
 tools/build-web.sh the browser build into web/ (docs/web.md)
 crates/net/        network games: the transport trait, the WebRTC transport (matchbox),
                    an in-memory one for tests, the lockstep session, the wire format

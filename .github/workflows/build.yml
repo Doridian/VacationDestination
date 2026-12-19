@@ -181,6 +181,14 @@ jobs:
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
 
+      # The page's TypeScript (src/web.ts, web/start.ts): build.rs and
+      # tools/build-web.sh compile it with this.
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Build
         run: tools/build-web.sh --out web
 
@@ -191,7 +199,7 @@ jobs:
             echo "unexpected files in the build"; exit 1
           fi
           mkdir _site
-          cp -r web/vacationdestination.js web/vacationdestination_bg.wasm web/snippets _site/
+          cp -r web/vacationdestination.js web/vacationdestination_bg.wasm web/start.js web/snippets _site/
           cp web/index.html _site/vacationdestination.html
           cp crates/vacationdestination/web/front.html _site/index.html
           d=vacationdestination-web
