@@ -31,7 +31,7 @@ the films (Cinepak and MS ADPCM, decoded in pure Rust,
   binaries, the data files and every part of the game ([Docs](#docs))
 
 The port is a non-matching decompilation like the
-[Afterlife](https://github.com/Doridian/Afterlife) port: the code
+[EternalSlumber](https://github.com/Doridian/EternalSlumber) port of Afterlife: the code
 behaves like the original, but doesn't compile to the same bytes. The
 stack is winit, wgpu and cpal, with a resizable window and a fullscreen
 toggle; see [docs/port-architecture.md](docs/port-architecture.md).
