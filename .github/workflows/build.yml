@@ -107,6 +107,19 @@ jobs:
           name: vacationdestination-windows-x86_64
           path: vacationdestination-windows-x86_64.exe
 
+  # the .exe signed, on the release's tag only; the signed
+  # artifact replaces the unsigned one (needs an approval: the signing
+  # environment's)
+  sign:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    permissions:
+      contents: read
+      id-token: write
+    uses: Doridian/codesigning/.github/workflows/windows.yml@b5c05a2e4f79651b09f2e8f7228bfe3181fe6944
+    with:
+      artifact: vacationdestination-windows-x86_64
+
   macos:
     runs-on: macos-26
     env:
@@ -239,7 +252,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows, macos, web]
+    needs: [linux, windows, sign, macos, web]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
