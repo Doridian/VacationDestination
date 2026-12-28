@@ -56,7 +56,7 @@ cargo build --manifest-path "$root/Cargo.toml" -p vacationdestination --target w
 mkdir -p "$out"
 rm -rf "$out/snippets"
 "$bindgen" --target web --no-typescript --out-dir "$out" --out-name vacationdestination \
-    "$root/target/wasm32-unknown-unknown/$profile/vacationdestination.wasm"
+    "${CARGO_TARGET_DIR:-$root/target}/wasm32-unknown-unknown/$profile/vacationdestination.wasm"
 "$tsc" -p "$root/crates/vacationdestination/web" --outDir "$out"
 cp "$root/crates/vacationdestination/web/index.html" "$out/index.html"
 echo "built $out: serve it over HTTP (python3 -m http.server -d $out 8000)"

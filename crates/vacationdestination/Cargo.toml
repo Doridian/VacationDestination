@@ -15,6 +15,8 @@ vcl = { path = "../vcl" }
 # `std::time` natively; the browser's clock on wasm, where `std::time`
 # panics.
 web-time = "1.1"
+# The system's language, which the free data starts in (`free`).
+sys-locale = "0.3"
 
 # The file dialog that asks for the game when it isn't given (`pick`):
 # natively only, the browser's page asks for it itself. Its log says when
@@ -22,6 +24,8 @@ web-time = "1.1"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 log = "0.4"
 rfd = "0.18"
+# Downloads the free data (`free`), which plays without the CD.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 # The browser build (docs/web.md): the page's storage and its query.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -30,6 +34,7 @@ js-sys = "0.3"
 # (tools/build-web.sh): the two must match exactly.
 wasm-bindgen = "=0.2.131"
 wasm-bindgen-futures = "0.4"
+sys-locale = { version = "0.3", features = ["js"] }
 web-sys = { version = "0.3", features = ["Blob", "Location", "Window"] }
 
 # The Windows executable's icon (build.rs).

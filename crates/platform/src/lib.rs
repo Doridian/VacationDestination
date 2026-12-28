@@ -33,6 +33,7 @@ mod ask;
 pub mod audio;
 pub mod data;
 mod display;
+pub mod free;
 pub mod fs;
 mod keys;
 pub mod settings;

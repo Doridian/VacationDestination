@@ -51,3 +51,5 @@ __pycache__/
 
 # Node modules (the TypeScript compiler, npm ci)
 /node_modules/
+# The free data (tools/free-data/build.py)
+/free-data*.zip

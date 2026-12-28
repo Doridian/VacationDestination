@@ -4,7 +4,7 @@ VacationDestination is a decompilation and native port of **Holiday Island**
 (Sunflowers, 1996) to Rust, for Linux, Windows, macOS and WebAssembly.
 
 **Play it in your browser:** <https://doridian.github.io/VacationDestination/> (the page
-asks for the CD image, [docs/web.md](docs/web.md)), or download it for Linux,
+asks for the CD image, or plays without it, [docs/web.md](docs/web.md)), or download it for Linux,
 Windows or macOS from the [releases](https://github.com/Doridian/VacationDestination/releases)
 ([Packages](#packages)).
 
@@ -45,6 +45,18 @@ language, so the port shows either language whatever the game folder's.
 The rest of the game data (pictures, films, sounds, the data tables) comes
 from the original CD, which a script can download for you from the
 Internet Archive.
+
+## Without the CD
+
+```sh
+vacationdestination --free
+```
+
+plays without the original game: with new pictures, sounds, speech, texts
+and scenarios, in German and English, from Marcel Wysocki's
+[holiday-free-data](https://github.com/maci0/holiday-free-data) (CC0). The
+port downloads them the first time (27 MB); the browser build has **Play
+without the CD**. Details in [docs/free-data.md](docs/free-data.md).
 
 ## Getting the game data
 
@@ -101,7 +113,8 @@ Every push builds the port as one file per platform
 - `vacationdestination-web.zip`: the browser build, as on the Pages site
 
 None of them carries game data. Started without the game's folder (from
-its icon) and with no `orig` in the working directory, the port asks for
+its icon) and with no `orig` in the working directory, the port asks
+whether to play with the CD or [without it](#without-the-cd), and then for
 the game with the system's file dialog: the CD image (`.iso`, `.bin`) or
 `HOLIDAY.EXE` in the game's folder (the German CD's files, the English
 release's). If the music has no SoundFont yet ([Music](#music)), it then
@@ -201,6 +214,7 @@ shared through [symbols/](symbols/README.md).
 - `tools/gh`, `tools/ghidra/`: headless Ghidra setup and CLI for the decompilation.
 - `tools/get-soundfont.sh`: downloads the SoundFont the music plays with.
 - `tools/build-web.sh`: builds the browser version into `web/`.
+- `tools/free-data/build.py`: builds the free data, which plays without the CD.
 
 ## Docs
 
@@ -210,6 +224,7 @@ The port and the project:
 - [docs/original-bugs.md](docs/original-bugs.md): every bug of the original found so far, and the enhancements that fix them
 - [docs/networking.md](docs/networking.md): network games, the signaling server, the lockstep session
 - [docs/web.md](docs/web.md): the browser build
+- [docs/free-data.md](docs/free-data.md): playing without the CD
 - [docs/binaries.md](docs/binaries.md): what's on the CD, what the executables are
   built with (Delphi 1, 16-bit NE), segment map, OS surface, the VESA variant
 - [docs/versions.md](docs/versions.md): the German v1.0 and the later (English) build, how they differ, `UPGRADE\`
@@ -240,6 +255,17 @@ The game:
 - [docs/savegame.md](docs/savegame.md): the saved games' format, saving and loading, where saves go
 - [docs/sound.md](docs/sound.md): the sound effects, the speech and the music
 - [docs/films.md](docs/films.md): the films and their codecs
+
+## Related projects
+
+- [holidaydecomp](https://github.com/maci0/holidaydecomp) by Marcel
+  Wysocki: a matching decompilation of Holiday Island to Object Pascal
+  (Delphi 1), which rebuilds the German and the English `HOLIDAY.EXE` byte
+  for byte, with an experimental Win32 build of its own and a
+  [state machine atlas](https://maci0.github.io/holidaydecomp/).
+- [holiday-free-data](https://github.com/maci0/holiday-free-data), also by
+  Marcel Wysocki: the replacement art, sounds, texts and data that the port
+  plays with [without the CD](#without-the-cd).
 
 ## Legal
 

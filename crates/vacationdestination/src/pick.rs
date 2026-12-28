@@ -12,6 +12,11 @@
 //! is kept in the port's data directory (`platform::storage::data_dir`,
 //! `game-path.txt`). Natively only; the browser build's page asks for
 //! the files (`web`).
+//!
+//! The player can also play without the CD, on the free data (`free`): a
+//! question before the file dialog offers it, or, where nothing can show
+//! that one (Linux without zenity), the port's own window after the file
+//! dialog is cancelled.
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -19,7 +24,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The game's CD image or folder: `default` if it's there, else the one
 /// picked before, else the one the player picks now. `None` if the
-/// player cancels.
+/// player cancels. (The free data is kept as [`FREE`], not its path, so
+/// that a newer port gets its newer one.)
 pub fn game(default: &Path) -> Option<PathBuf> {
     if looks_like_game(default) {
         return Some(default.to_path_buf());
@@ -28,20 +34,33 @@ pub fn game(default: &Path) -> Option<PathBuf> {
     let before = kept
         .as_deref()
         .and_then(|k| std::fs::read_to_string(k).ok())
-        .map(|s| PathBuf::from(s.trim_end_matches(['\r', '\n'])))
-        .filter(|p| looks_like_game(p));
+        .and_then(|s| match s.trim_end_matches(['\r', '\n']) {
+            FREE => free_data(),
+            path => Some(PathBuf::from(path)).filter(|p| looks_like_game(p)),
+        });
     if before.is_some() {
         return before;
     }
-    let (picked, dialog) = match pick_game() {
-        Ok(picked) => (picked?, true),
-        Err(NoDialog) => (drop_game()?, false),
+    let (picked, dialog) = match ask() {
+        Answer::Free => (free_data()?, true),
+        Answer::Quit => return None,
+        Answer::Cd => match pick_game() {
+            Ok(picked) => (picked?, true),
+            Err(NoDialog) => (drop_game(false)?, false),
+        },
+        Answer::NotAsked => match pick_game() {
+            Ok(Some(picked)) => (picked, true),
+            Ok(None) => (drop_game(true)?, true),
+            Err(NoDialog) => (drop_game(false)?, false),
+        },
     };
     if let Some(kept) = kept {
+        let free = picked.file_name().is_some_and(|n| n == crate::free::FILE) && picked.parent() == kept.parent();
+        let what = if free { FREE.into() } else { picked.to_string_lossy() };
         let saved = kept
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(&kept, format!("{}\n", picked.display())));
+            .and_then(|()| std::fs::write(&kept, format!("{what}\n")));
         if let Err(e) = saved {
             eprintln!("{}: {e}", kept.display());
         }
@@ -50,6 +69,55 @@ pub fn game(default: &Path) -> Option<PathBuf> {
         soundfont();
     }
     Some(picked)
+}
+
+/// The free data in `game-path.txt`, and typed in the port's window.
+const FREE: &str = "free";
+
+/// What the player wants to play with.
+enum Answer {
+    Cd,
+    Free,
+    Quit,
+    /// There's nothing to show the question with.
+    NotAsked,
+}
+
+/// Asks whether to play with the CD or without it.
+fn ask() -> Answer {
+    // rfd's message boxes need zenity on Linux, and without it look like
+    // they were cancelled.
+    if cfg!(all(unix, not(target_vendor = "apple"))) && !watch::on_path("zenity") {
+        return Answer::NotAsked;
+    }
+    let (cd, free, quit) = ("Choose the CD", "Play without it", "Quit");
+    let answer = rfd::MessageDialog::new()
+        .set_title("VacationDestination")
+        .set_description(
+            "Do you have Holiday Island's CD, as an image or a folder?\n\n\
+             Without it the game has other pictures, sounds, texts and scenarios. They're downloaded \
+             once (about 30 MB); the game starts when that's done.",
+        )
+        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
+            cd.to_owned(),
+            free.to_owned(),
+            quit.to_owned(),
+        ))
+        .show();
+    match answer {
+        rfd::MessageDialogResult::Yes => Answer::Cd,
+        rfd::MessageDialogResult::No => Answer::Free,
+        rfd::MessageDialogResult::Custom(c) if c == cd => Answer::Cd,
+        rfd::MessageDialogResult::Custom(c) if c == free => Answer::Free,
+        _ => Answer::Quit,
+    }
+}
+
+/// The free data, downloaded; none, said in a message box, if it can't be.
+fn free_data() -> Option<PathBuf> {
+    crate::free::file()
+        .map_err(|e| fatal(&format!("Can't get the free data: {e}")))
+        .ok()
 }
 
 /// The game from the file dialog; `None` if the player cancels.
@@ -75,9 +143,13 @@ fn pick_game() -> Result<Option<PathBuf>, NoDialog> {
 }
 
 /// The game dropped on the port's own window (or its path typed);
-/// `None` if the player closes it.
-fn drop_game() -> Option<PathBuf> {
+/// `None` if the player closes it. `cancelled`: the player closed the file
+/// dialog before.
+fn drop_game(cancelled: bool) -> Option<PathBuf> {
     let take = |path: &Path| {
+        if path.as_os_str().eq_ignore_ascii_case(FREE) {
+            return crate::free::file().map_err(|e| format!("Can't get the free data: {e}"));
+        }
         let name = path
             .file_name()
             .unwrap_or(path.as_os_str())
@@ -91,7 +163,13 @@ fn drop_game() -> Option<PathBuf> {
     let lines = [
         "Drop the game on this window: its CD image (.iso, .bin), its folder, or HOLIDAY.EXE in its folder. \
          Or type its path and press Enter.",
-        "(There is no file dialog here to choose it with.)",
+        "Without the CD, type free and press Enter: the game then has other pictures, sounds, texts and \
+         scenarios, downloaded once (about 30 MB).",
+        if cancelled {
+            ""
+        } else {
+            "(There is no file dialog here to choose it with.)"
+        },
     ];
     platform::ask_drop("VacationDestination", &lines, take).unwrap_or_else(|e| {
         eprintln!("no file dialog, and no window either: {e}");
@@ -198,7 +276,7 @@ mod watch {
     }
 }
 
-/// Whether `path` is a file (a CD image, which [`check`]s when it's
+/// Whether `path` is a file (a CD image or the free data, which [`check`]s when it's
 /// mounted) or a folder with `HOLIDAY.EXE`.
 fn looks_like_game(path: &Path) -> bool {
     path.is_file() || crate::forms::find(path, "HOLIDAY.EXE").is_some()
@@ -206,7 +284,9 @@ fn looks_like_game(path: &Path) -> bool {
 
 /// Whether `path` is the game's CD image or folder; why not if it isn't.
 fn check(path: &Path) -> Result<(), String> {
-    if path.is_file() {
+    if path.is_file() && platform::free::is_zip(path) {
+        platform::free::FreeData::open_file(path).map(drop)
+    } else if path.is_file() {
         platform::data::CdImage::open_file(path).map(drop)
     } else if crate::forms::find(path, "HOLIDAY.EXE").is_some() {
         Ok(())

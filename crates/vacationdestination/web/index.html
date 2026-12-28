@@ -24,7 +24,8 @@
   #setup .note { color: #bcd; font-size: .9em; }
   #setup .stored { margin: .3em 0; color: #cfe; }
   #setup-error { color: #ffb4a8; font-weight: 600; }
-  #start { margin-top: 1.3em; padding: .5em 2em; font-size: 1.1em; }
+  #setup a { color: #7fd4ff; }
+  #start, #start-free { margin-top: 1.3em; padding: .5em 2em; font-size: 1.1em; }
   #status { position: fixed; left: 0; right: 0; bottom: 0; padding: .4em 1em; background: #000c;
     white-space: pre-wrap; }
   #status.error { background: #800c; }
@@ -36,16 +37,22 @@
   <form onsubmit="return false">
     <h1>VacationDestination</h1>
     <p id="setup-error" hidden></p>
+    <div id="cd">
     <label for="cd-file">The game's CD image (.iso)</label>
     <p id="cd-stored" class="stored" hidden>Kept from last time: <span id="cd-name"></span>.
       Pick another to replace it.</p>
     <input type="file" id="cd-file" accept=".iso,.bin,.img">
+    </div>
     <label for="sf-file">A SoundFont for the music (.sf2, optional)</label>
     <p id="sf-stored" class="stored" hidden>Kept from last time: <span id="sf-name"></span>.</p>
     <input type="file" id="sf-file" accept=".sf2">
     <p class="note">The files stay in this browser's storage and aren't sent anywhere. Without a
       SoundFont the music is silent.</p>
     <button id="start" type="submit" disabled>Start</button>
+    <button id="start-free" type="button">Play without the CD</button>
+    <p class="note">Without the CD the game has other pictures, sounds, texts and scenarios, by Marcel Wysocki
+      (<a href="https://github.com/maci0/holiday-free-data" target="_blank" rel="noopener">holiday-free-data</a>),
+      which the page downloads (about 30 MB).</p>
   </form>
 </div>
 <div id="status" style="display:none"></div>

@@ -82,6 +82,8 @@ macro_rules! print {
 
 mod film;
 mod forms;
+mod free;
+mod layout;
 mod loading;
 mod network;
 #[cfg(not(target_arch = "wasm32"))]
@@ -3117,7 +3119,12 @@ fn bitmap(dir: &Path, name: &str) -> Bitmap {
     Bitmap::parse(&read(dir, name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
+/// The form `class` from its DFM in `HOLIDAY.EXE`; the port's own
+/// (`layout`) without one (an empty `exe`).
 fn load_form(exe: &[u8], class: &str) -> Form {
+    if exe.is_empty() {
+        return layout::form(class).unwrap_or_else(|| panic!("no {class} form"));
+    }
     let res = resources(exe)
         .expect("HOLIDAY.EXE isn't an NE executable")
         .into_iter()
@@ -3459,6 +3466,9 @@ GAME_DIR holds HOLIDAY.EXE, GRAFIK, DATA, the films and sounds (default:
 orig, else the one picked before, else it asks), or is the game's CD image
 (.iso). The texts are the port's own, in German or English.
 
+  --free                 play without the CD, on the free data (new pictures,
+                         sounds, texts and scenarios), downloaded the first
+                         time; GAME_DIR can also be its zip
   --lang=auto|de|en      the language of every text (default auto: the game
                          folder's; settings.ini language=); the speech stays
                          the folder's
@@ -3599,6 +3609,7 @@ fn args(given: impl IntoIterator<Item = std::ffi::OsString>) -> Args {
     let mut original = false;
     let mut overrides: Vec<(String, bool)> = Vec::new();
     let mut list = false;
+    let mut free = false;
     let mut language = None;
     let mut window = platform::WindowOptions {
         settings_file: platform::settings::settings_file(),
@@ -3660,6 +3671,8 @@ fn args(given: impl IntoIterator<Item = std::ffi::OsString>) -> Args {
         } else if a == "--help" || a == "-h" {
             print!("{USAGE}");
             exit(0);
+        } else if a == "--free" {
+            free = true;
         } else if a == "--original" {
             original = true;
         } else if a == "--enhancements" {
@@ -3685,17 +3698,25 @@ fn args(given: impl IntoIterator<Item = std::ffi::OsString>) -> Args {
     // Started without the game's folder (from the icon), and it isn't in
     // `orig`: the one picked before, or the player picks it (`pick`).
     #[cfg(not(target_arch = "wasm32"))]
-    if !dir_given && !list {
+    if free && !list {
+        dir = free::file().unwrap_or_else(|e| fail(&format!("can't get the free data: {e}")));
+    } else if !dir_given && !list {
         dir = pick::game(&dir).unwrap_or_else(|| {
             fail("no game: start it with the game's folder or CD image as its argument, or pick it when it asks")
         });
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = dir_given;
+    let _ = (dir_given, free);
     // The game's CD image instead of its folder: the image's files, with
-    // the installer's archive unpacked, are the folder.
+    // the installer's archive unpacked, are the folder. Or the free data.
     #[cfg(not(target_arch = "wasm32"))]
-    if dir.is_file() {
+    if dir.is_file() && platform::free::is_zip(&dir) {
+        let setting = language.unwrap_or_else(|| language_setting(window.settings_file.as_deref()));
+        match platform::free::FreeData::open_file(&dir) {
+            Ok(data) => free::mount(&dir, &data, setting),
+            Err(e) => fail(&format!("{}: not the free data: {e}", dir.display())),
+        }
+    } else if dir.is_file() {
         match platform::data::CdImage::open_file(&dir) {
             Ok(cd) => platform::fs::mount(&dir, Arc::new(cd)),
             Err(e) => fail(&e),
@@ -3809,7 +3830,8 @@ impl VacationDestination {
     /// maximized over an 800×600 desktop until the platform says how big
     /// the window is ([`App::resize`]), and the start menu, hidden.
     fn new(dir: PathBuf, saves: Saves, sound: sound::Shared, enhance: Config) -> VacationDestination {
-        let exe = read(&dir, "HOLIDAY.EXE");
+        // None in the free data.
+        let exe = read_opt(&dir, "HOLIDAY.EXE").unwrap_or_default();
         let mut form = load_form(&exe, "THINTERGRUND");
         // What states 110 and 400 do to the form and its image.
         form.components[0].visible = true;
@@ -3895,6 +3917,7 @@ impl VacationDestination {
 mod tests {
     use super::*;
 
+    mod free_data;
     mod leftovers;
     mod network_game;
     mod saved_windows;
