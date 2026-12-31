@@ -10,7 +10,9 @@
 //   point, as Uint8Arrays. A SoundFont the player picked is kept here
 //   too (soundfont/NAME.sf2), where the game looks for one.
 //
-// Nothing is fetched or sent anywhere: the files come from the player.
+// Nothing is sent anywhere, and the files come from the player; but the
+// free data, for playing without the CD, is fetched from beside the page
+// (fetchFree).
 //
 // Saved games also go in and out as files: one dropped onto the page
 // waits in `dropped` until the game takes it (takeDropped), and
@@ -173,12 +175,22 @@ function size(n: number): string {
   return (n / (1024 * 1024)).toFixed(0) + " MB";
 }
 
+// The free data `name`, from beside the page. The browser's own cache
+// keeps it.
+export async function fetchFree(name: string): Promise<Blob> {
+  const response = await fetch(name);
+  if (!response.ok) throw new Error(`${name}: ${response.status} ${response.statusText}`);
+  return response.blob();
+}
+
 // Shows the start form (#setup) and resolves to the CD image once the
 // player presses Start with one, the pressing being the user gesture the
-// browser wants before the game's sound may start. A newly picked image
-// (and SoundFont) is stored first. `error` says why the last one didn't
-// do.
-export async function chooseCd(error: string): Promise<Blob> {
+// browser wants before the game's sound may start; or to null for the
+// free data, once they press Play without the CD. A newly picked image
+// (and SoundFont) is stored first. `free`: the page was asked for the
+// free data (?free), so the form asks for no CD. `error` says why the
+// last one didn't do.
+export async function chooseCd(error: string, free: boolean): Promise<Blob | null> {
   // The page's element `id`, which is a `type`.
   const $ = <T extends HTMLElement>(id: string, type: new () => T): T => {
     const e = document.getElementById(id);
@@ -205,12 +217,15 @@ export async function chooseCd(error: string): Promise<Blob> {
   const update = () => ($("start", HTMLButtonElement).disabled = !(stored || cd.files?.length));
   cd.onchange = update;
   update();
-  $("start", HTMLButtonElement).focus();
-  return new Promise<Blob>((resolve) => {
-    $("start", HTMLButtonElement).onclick = async () => {
+  $("cd", HTMLDivElement).hidden = free;
+  $("start", HTMLButtonElement).hidden = free;
+  $(free ? "start-free" : "start", HTMLButtonElement).focus();
+  return new Promise<Blob | null>((resolve) => {
+    const start = async (withCd: boolean) => {
       $("start", HTMLButtonElement).disabled = true;
+      $("start-free", HTMLButtonElement).disabled = true;
       let blob = stored && stored.blob;
-      const file = cd.files?.[0];
+      const file = withCd ? cd.files?.[0] : undefined;
       const note: string[] = [];
       if (file) {
         blob = file;
@@ -235,14 +250,17 @@ export async function chooseCd(error: string): Promise<Blob> {
       // Asks the browser not to clear the storage when space runs low.
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       for (const n of note) console.warn(n);
-      if (!blob) {
+      $("start-free", HTMLButtonElement).disabled = false;
+      if (withCd && !blob) {
         // (Start is disabled without an image: not reached)
         $("start", HTMLButtonElement).disabled = false;
         return;
       }
       $("setup", HTMLDivElement).hidden = true;
-      resolve(blob);
+      resolve(withCd && blob ? blob : null);
     };
+    $("start", HTMLButtonElement).onclick = () => start(true);
+    $("start-free", HTMLButtonElement).onclick = () => start(false);
   });
 }
 

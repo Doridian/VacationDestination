@@ -75,7 +75,12 @@ the music; without one the music is silent, as natively without one.
 `_FILES.1` (which holds `HOLIDAY.EXE`) and starts the game. On later
 starts the page shows what it kept and **Start** goes straight on;
 picking another file replaces the kept one. The page never fetches or
-sends game data: the files come from the player.
+sends the original game's data: the files come from the player.
+
+**Play without the CD** starts on the free data instead
+([free-data.md](free-data.md)), which the page fetches from beside itself
+(`free-data-1.zip`; `tools/free-data/build.py web/free-data-1.zip` puts it
+there for a local build). `?free` leaves the CD out of the form.
 
 The Start button is also the click the browser wants before a page may
 play sound (its autoplay rules): the `AudioContext` is resumed on it and

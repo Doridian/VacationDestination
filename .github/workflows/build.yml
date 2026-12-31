@@ -3,9 +3,9 @@ name: build
 # The port for Linux (x86-64, aarch64), Windows (x86-64), macOS (universal)
 # and the browser, on every push and pull request, each one file: an
 # AppImage, an .exe, the app in a .dmg (README.md, "Packages"). None
-# carries game data: the player gives the port the CD image (or the game's
-# folder) at run time, natively from a file dialog when it isn't given
-# (`pick`), in the browser on the page. A push to main also deploys the
+# carries the original's data: the player gives the port the CD image (or
+# the game's folder) at run time, natively from a file dialog when it
+# isn't given (`pick`), in the browser on the page. A push to main also deploys the
 # page to GitHub Pages (docs/web.md); a tag v* publishes every package on
 # the tag's release.
 
@@ -172,9 +172,10 @@ jobs:
           name: vacationdestination-macos
           path: vacationdestination-macos.dmg
 
-  # The browser build (docs/web.md), without game data: the page asks the
-  # player for their CD image. crates/vacationdestination/web/front.html is the front
-  # page, vacationdestination.html the game next to it.
+  # The browser build (docs/web.md), without the original's data: the page
+  # asks the player for their CD image, or plays on the free data.
+  # crates/vacationdestination/web/front.html is the front page,
+  # vacationdestination.html the game next to it.
   web:
     runs-on: ubuntu-26.04
     steps:
@@ -205,9 +206,16 @@ jobs:
       - name: Build
         run: tools/build-web.sh --out web
 
+      # The free data (docs/free-data.md), which plays without the CD:
+      # built on pull requests too, but only published from main and tags.
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Build the free data
+        run: uv run --no-project --with pillow==13.0.0 --with numpy==2.5.5 python tools/free-data/build.py free-data-1.zip
+
       - name: Assemble the site
         run: |
-          # The site must never carry game data, only the port's own files.
+          # The site must never carry the original game's data.
           if find web -type f ! -name '*.js' ! -name '*.wasm' ! -name '*.html' | grep .; then
             echo "unexpected files in the build"; exit 1
           fi
@@ -215,6 +223,9 @@ jobs:
           cp -r web/vacationdestination.js web/vacationdestination_bg.wasm web/start.js web/snippets _site/
           cp web/index.html _site/vacationdestination.html
           cp crates/vacationdestination/web/front.html _site/index.html
+          # The free data isn't the original game's: the page's "Play
+          # without the CD" and the native builds' --free download it.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then cp free-data-1.zip _site/; fi
           d=vacationdestination-web
           cp -r _site $d
           cp LICENSE README.md $d/

@@ -4,7 +4,9 @@
 //! and mounts it where the game's folder would be ([`CD`]), mounts the
 //! browser's storage where the saves and the settings go
 //! (`platform::storage::WEB_STORAGE`), takes the options from the
-//! page's query, and then [`crate::start`]s the game as natively.
+//! page's query, and then [`crate::start`]s the game as natively. If the
+//! player plays without the CD, the free data (`crate::free`), fetched
+//! from beside the page, is the game's folder instead.
 //!
 //! The page (`web/index.html`, written by `tools/build-web.sh`) has the
 //! form that picks the files and the canvas; `web.ts` beside this
@@ -16,6 +18,7 @@ use std::ffi::OsString;
 use std::sync::Arc;
 
 use platform::data::{CdImage, MemoryFiles};
+use platform::free::FreeData;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
@@ -28,9 +31,13 @@ const CHUNK: f64 = 16.0 * 1024.0 * 1024.0;
 #[wasm_bindgen(module = "/src/web.js")]
 extern "C" {
     /// Shows the start form and resolves to the CD image (a `Blob`) once
-    /// the player starts with one; a new one is stored first.
+    /// the player starts with one; a new one is stored first. To `null`
+    /// for the free data; `free` asks for that only.
     #[wasm_bindgen(js_name = chooseCd)]
-    fn choose_cd(error: &str) -> js_sys::Promise;
+    fn choose_cd(error: &str, free: bool) -> js_sys::Promise;
+    /// The free data's file `name`, a `Blob`.
+    #[wasm_bindgen(js_name = fetchFree)]
+    fn fetch_free(name: &str) -> js_sys::Promise;
     /// Forgets the stored CD image.
     #[wasm_bindgen(js_name = forgetCd)]
     fn forget_cd() -> js_sys::Promise;
@@ -87,30 +94,60 @@ async fn wait(p: js_sys::Promise) -> Result<JsValue, String> {
     JsFuture::from(p).await.map_err(|e| js_error(&e))
 }
 
-/// The CD image the player picks (or picked before), read and opened;
-/// asks again while the image doesn't open.
-async fn cd_image() -> Result<CdImage, String> {
+/// `blob`'s bytes.
+async fn bytes(blob: &web_sys::Blob) -> Result<Vec<u8>, String> {
+    let size = blob.size();
+    // A file's size, whole and below 2^53.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let mut out = Vec::with_capacity(size as usize);
+    let mut at = 0.0;
+    while at < size {
+        let end = (at + CHUNK).min(size);
+        let chunk: js_sys::Uint8Array = wait(read_blob(blob, at, end)).await?.unchecked_into();
+        let start = out.len();
+        out.resize(start + chunk.length() as usize, 0);
+        chunk.copy_to(&mut out[start..]);
+        at = end;
+    }
+    Ok(out)
+}
+
+/// What the game's files come from.
+enum Game {
+    Cd(CdImage),
+    Free(Arc<FreeData>),
+}
+
+/// The free data, fetched and opened.
+async fn free_data() -> Result<Arc<FreeData>, String> {
+    platform::web::show_status("Downloading the free data…", false);
+    let blob: web_sys::Blob = wait(fetch_free(crate::free::FILE))
+        .await?
+        .dyn_into()
+        .map_err(|e| js_error(&e))?;
+    FreeData::open(Box::new(std::io::Cursor::new(bytes(&blob).await?)))
+}
+
+/// The CD image the player picks (or picked before), read and opened, or
+/// the free data (`free`: only that); asks again while it doesn't open.
+async fn game(free: bool) -> Result<Game, String> {
     let mut error = String::new();
     loop {
-        let blob: web_sys::Blob = wait(choose_cd(&error)).await?.dyn_into().map_err(|e| js_error(&e))?;
-        platform::web::show_status("Reading the CD image…", false);
-        let size = blob.size();
-        // A file's size, whole and below 2^53.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let mut image = Vec::with_capacity(size as usize);
-        let mut at = 0.0;
-        while at < size {
-            let end = (at + CHUNK).min(size);
-            let chunk: js_sys::Uint8Array = wait(read_blob(&blob, at, end)).await?.unchecked_into();
-            let start = image.len();
-            image.resize(start + chunk.length() as usize, 0);
-            chunk.copy_to(&mut image[start..]);
-            at = end;
+        let picked = wait(choose_cd(&error, free)).await?;
+        if picked.is_null() {
+            match free_data().await {
+                Ok(data) => return Ok(Game::Free(data)),
+                Err(e) => error = format!("Can't get the free data: {e}."),
+            }
+            platform::web::show_status("", false);
+            continue;
         }
-        error = match CdImage::open(Box::new(image)) {
+        let blob: web_sys::Blob = picked.dyn_into().map_err(|e| js_error(&e))?;
+        platform::web::show_status("Reading the CD image…", false);
+        error = match CdImage::open(Box::new(bytes(&blob).await?)) {
             Ok(cd) if platform::fs::Source::kind(&cd, "HOLIDAY.EXE").is_some() => {
                 platform::web::log(&format!("the CD image: {}", cd.volume));
-                return Ok(cd);
+                return Ok(Game::Cd(cd));
             }
             Ok(_) => "That CD image isn't Holiday Island's: it has no HOLIDAY.EXE.".to_owned(),
             Err(e) => format!("That file doesn't open as a CD image: {e}."),
@@ -144,8 +181,12 @@ fn query_args() -> Vec<OsString> {
 }
 
 async fn run() -> Result<(), String> {
-    let cd = cd_image().await?;
-    platform::fs::mount(CD, Arc::new(cd));
+    let query = query_args();
+    let mut free = None;
+    match game(query.iter().any(|a| a == "--free")).await? {
+        Game::Cd(cd) => platform::fs::mount(CD, Arc::new(cd)),
+        Game::Free(data) => free = Some(data),
+    }
     let files: js_sys::Array = wait(stored_files()).await?.unchecked_into();
     let files = files
         .iter()
@@ -166,6 +207,10 @@ async fn run() -> Result<(), String> {
     );
     platform::web::show_status("", false);
     watch_drops();
-    let args = crate::args(query_args());
+    let args = crate::args(query);
+    // (in the language the options and the stored settings say)
+    if let Some(data) = free {
+        crate::free::mount(&args.dir, &data, args.enhance.language);
+    }
     crate::start(args).map_err(|e| e.to_string())
 }

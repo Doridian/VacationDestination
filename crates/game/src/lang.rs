@@ -28,9 +28,28 @@
 //! saves (the computers' names, the news archive's dates).
 
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 use formats::data::Land;
+
+/// Text files by their names in `lang/<code>/`.
+type Files = Vec<(&'static str, Vec<u8>)>;
+
+/// Each language's text files that replace `lang/`'s ([`replace_files`]).
+static REPLACED: [OnceLock<Files>; Language::ALL.len()] = [const { OnceLock::new() }; Language::ALL.len()];
+
+/// From now on [`Language::file`] gives `language`'s text files as `read`
+/// has them, and `lang/`'s only where it has none: the free data's texts
+/// (`docs/free-data.md`), which go with its own scenarios. Once per
+/// language, before the game starts; later calls change nothing.
+pub fn replace_files(language: Language, read: impl Fn(&str) -> Option<Vec<u8>>) {
+    let files = language
+        .file_names()
+        .into_iter()
+        .filter_map(|name| Some((name, read(name)?)))
+        .collect();
+    let _ = REPLACED[language as usize].set(files);
+}
 
 /// A language the game can be shown in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
@@ -84,10 +103,17 @@ impl Language {
     /// `DATA/GELDMENU.DAT`; any case, `\` or `/`) in this language, as the
     /// game's loaders read it: Windows-1252, CRLF line ends, without the
     /// port's header comments (lines that start with `//` at the top).
-    /// None for a file the language data doesn't have.
+    /// None for a file the language data doesn't have. The free data's
+    /// own ([`replace_files`]) go first.
     #[must_use]
     pub fn file(self, path: &str) -> Option<Vec<u8>> {
         let path = path.replace('\\', "/");
+        if let Some((_, data)) = REPLACED[self as usize]
+            .get()
+            .and_then(|files| files.iter().find(|(name, _)| name.eq_ignore_ascii_case(&path)))
+        {
+            return Some(data.clone());
+        }
         let (_, text) = self
             .data()
             .files
